@@ -1,0 +1,248 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+<meta name="theme-color" content="#0b0d12" />
+<meta name="apple-mobile-web-app-capable" content="yes" />
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+<meta name="apple-mobile-web-app-title" content="Çift Kartları" />
+<title>Çift Kartları</title>
+<style>
+:root{
+  --bg:#0b0d12; --panel:#171b23; --panel2:#202632; --text:#f7f7f8;
+  --muted:#9ea5b1; --line:#343b49; --white:#fff;
+}
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+html,body{margin:0;min-height:100%;background:var(--bg);color:var(--text)}
+body{
+  font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,Arial,sans-serif;
+  min-height:100svh; display:flex; justify-content:center; align-items:center;
+  padding:max(18px,env(safe-area-inset-top)) 16px max(24px,env(safe-area-inset-bottom));
+  background:
+    radial-gradient(circle at 15% 0%,#242a36 0,transparent 34%),
+    linear-gradient(160deg,#090b10,#151923 72%,#0d1016);
+}
+.app{width:min(100%,460px)}
+.header{text-align:center;margin-bottom:14px}
+h1{margin:0;font-size:29px;letter-spacing:-.6px}
+.subtitle{margin-top:6px;color:var(--muted);font-size:13px}
+.filters{display:flex;gap:8px;overflow-x:auto;padding:2px 1px 11px;scrollbar-width:none}
+.filters::-webkit-scrollbar{display:none}
+.filter{
+  flex:0 0 auto;border:1px solid var(--line);border-radius:999px;
+  padding:9px 12px;background:#141821;color:var(--muted);font-size:13px;font-weight:600;
+}
+.filter.active{background:var(--white);color:#101216;border-color:var(--white)}
+.meta{display:flex;justify-content:space-between;align-items:center;color:var(--muted);font-size:12px;margin:0 3px 10px}
+.card{
+  min-height:430px;border:1px solid var(--line);border-radius:30px;padding:28px;
+  background:
+    radial-gradient(circle at 18% 0%,#333b49 0,transparent 34%),
+    linear-gradient(145deg,#262d38,#171b23 62%);
+  box-shadow:0 26px 70px rgba(0,0,0,.38);
+  display:flex;flex-direction:column;justify-content:space-between;
+  cursor:pointer;user-select:none;-webkit-user-select:none;touch-action:manipulation;
+}
+.card:active{transform:scale(.988)}
+.card.drawn{animation:pop .25s ease}
+@keyframes pop{0%{transform:scale(.965);opacity:.6}100%{transform:scale(1);opacity:1}}
+.badge{display:inline-flex;width:max-content;border:1px solid var(--line);border-radius:999px;padding:7px 10px;font-size:12px;color:#e7e9ee}
+.main{margin:auto 0}
+.title{font-size:37px;line-height:1.04;letter-spacing:-.9px;margin:0 0 14px}
+.desc{font-size:17px;line-height:1.55;margin:0;color:#d0d4dc}
+.level{font-size:14px;color:var(--muted);margin-top:15px}
+.tap{font-size:12px;color:var(--muted);text-align:center;margin-top:12px}
+.actions{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-top:12px}
+button.action{
+  border:1px solid var(--line);border-radius:16px;background:var(--panel2);color:var(--text);
+  padding:14px 12px;font-size:14px;font-weight:700
+}
+button.action:active{transform:scale(.985)}
+.small{font-size:11px;color:var(--muted);text-align:center;margin-top:9px;line-height:1.35}
+</style>
+</head>
+<body>
+<div class="app">
+  <div class="header">
+    <h1>Çift Kartları</h1>
+    <div class="subtitle">Ortadaki karta dokun ve rastgele kart çek</div>
+  </div>
+
+  <div class="filters" id="filters">
+    <button class="filter active" data-cat="Tümü">Tümü</button>
+    <button class="filter" data-cat="Pozisyon">Pozisyon</button>
+    <button class="filter" data-cat="Yakınlık">Yakınlık</button>
+    <button class="filter" data-cat="Sürpriz">Sürpriz</button>
+    <button class="filter" data-cat="Joker">Joker</button>
+  </div>
+
+  <div class="meta">
+    <span id="status">Hazır</span>
+    <span id="remaining">34 kart</span>
+  </div>
+
+  <div class="card" id="card" role="button" tabindex="0" aria-label="Rastgele kart çek">
+    <div class="badge" id="badge">🎴 Hazır</div>
+    <div class="main">
+      <h2 class="title" id="title">Dokun ve kart çek</h2>
+      <p class="desc" id="desc">Kartın herhangi bir yerine dokunduğunda seçili kategoriden rastgele bir kart gelecek.</p>
+      <div class="level" id="level"></div>
+    </div>
+  </div>
+
+  <div class="tap">Her dokunuşta desteden yeni bir kart gelir.</div>
+
+  <div class="actions">
+    <button class="action" id="undoBtn">Son Kartı Geri Al</button>
+    <button class="action" id="resetBtn">Desteyi Sıfırla</button>
+  </div>
+  <div class="small">Kartlar aynı tur içinde tekrar etmez. Deste bittiğinde yeniden karılır.</div>
+</div>
+
+<script>
+const cards = [
+  {c:"Pozisyon",t:"Missionary",d:"Klasik pozisyon.",l:"🟢 Basic"},
+  {c:"Pozisyon",t:"Doggy Style",d:"Klasik pozisyon.",l:"🟢 Basic"},
+  {c:"Pozisyon",t:"Cowgirl",d:"Klasik pozisyon.",l:"🟢 Basic"},
+  {c:"Pozisyon",t:"Reverse Cowgirl",d:"Klasik pozisyon.",l:"🟢 Basic"},
+  {c:"Pozisyon",t:"Spooning",d:"Klasik, yakın temaslı pozisyon.",l:"🟢 Basic"},
+  {c:"Pozisyon",t:"Lotus",d:"Oturarak, yakın temaslı pozisyon.",l:"🟠 Orta"},
+  {c:"Pozisyon",t:"Edge of Bed",d:"Yatak kenarını kullanan pozisyon.",l:"🟠 Orta"},
+  {c:"Pozisyon",t:"Pretzel",d:"Daha yaratıcı, çapraz yerleşimli pozisyon.",l:"🟠 Orta"},
+  {c:"Pozisyon",t:"Butterfly",d:"Yatak kenarı veya yükselti kullanan varyasyon.",l:"🟠 Orta"},
+  {c:"Pozisyon",t:"Seated Face-to-Face",d:"Oturarak yüz yüze pozisyon.",l:"🟠 Orta"},
+  {c:"Pozisyon",t:"Standing Face-to-Face",d:"Ayakta yüz yüze pozisyon.",l:"🔴 Zor"},
+  {c:"Pozisyon",t:"Wheelbarrow",d:"Denge ve kuvvet isteyen pozisyon.",l:"🔴 Zor"},
+  {c:"Pozisyon",t:"Standing Wheelbarrow",d:"Wheelbarrow'un daha zor ayakta varyasyonu.",l:"🔴 Zor"},
+  {c:"Pozisyon",t:"The Bridge",d:"Esneklik ve denge isteyen pozisyon.",l:"🔴 Zor"},
+  {c:"Pozisyon",t:"Suspended Embrace",d:"Kuvvet ve denge gerektiren ayakta varyasyon.",l:"🔴 Zor"},
+
+  {c:"Yakınlık",t:"Gözlerini Kapat",d:"Bir kişi gözlerini kapatır; diğeri öpüşme ve dokunuşlarla yönlendirir."},
+  {c:"Yakınlık",t:"60 Saniye",d:"Bir dakika boyunca yalnızca öpüşün."},
+  {c:"Yakınlık",t:"Masaj",d:"Kartı çeken partnerine beş dakika masaj yapar."},
+  {c:"Yakınlık",t:"Fısılda",d:"Partnerinin kulağına şu anda ondan en çok ne istediğini söyle."},
+  {c:"Yakınlık",t:"Sessizlik",d:"Üç dakika konuşmak yasak; beden dili ve dokunuşlarla iletişim kurun."},
+  {c:"Yakınlık",t:"Sen Yönlendir",d:"Partnerine nerede ve nasıl dokunulmasını istediğini göster."},
+  {c:"Yakınlık",t:"Taklit Et",d:"Partnerinin sana yaptığı ve özellikle hoşuna giden bir yakınlık biçimini bu kez sen ona yap."},
+
+  {c:"Sürpriz",t:"Kontrol Devri",d:"Sonraki kartta bütün seçimleri partnerin yapar."},
+  {c:"Sürpriz",t:"Çifte Kart",d:"İki kart çek; ikisini de oynayın, sırasını partnerin belirlesin."},
+  {c:"Sürpriz",t:"Gizli Görev",d:"Partnerin kulağına, ikinizin sınırları içinde bir görev fısıldar."},
+  {c:"Sürpriz",t:"Rol Değişimi",d:"O ana kadar daha yönlendirici olan kişi kontrolü diğerine bırakır."},
+  {c:"Sürpriz",t:"Şanslı Seçim",d:"Pozisyon destesinden üç kart çek; partnerin görmeden birini seçsin."},
+  {c:"Sürpriz",t:"10 Dakika",d:"Bir sonraki çekilen kartın etkisi 10 dakika boyunca devam eder."},
+  {c:"Sürpriz",t:"Kendi Kuralın",d:"Kartı çeken, ikisinin de kabul ettiği tek kullanımlık yeni bir oyun kuralı belirler."},
+
+  {c:"Joker",t:"PAS",d:"Çektiğin herhangi bir kartı açıklama yapmak zorunda olmadan iptal et."},
+  {c:"Joker",t:"TAKAS",d:"Görevi partnerine devret."},
+  {c:"Joker",t:"TEKRAR",d:"Bu oyunda şimdiye kadar en sevdiğiniz kartı tekrar oynayın."},
+  {c:"Joker",t:"YENİDEN ÇEK",d:"Bu kartı at ve istediğin kategoriden yeni bir kart çek."},
+  {c:"Joker",t:"WILD CARD",d:"Kartı çeken kişi, ikinizin de kabul ettiği sınırlar içinde kendi görevini belirler."}
+];
+
+let category = "Tümü";
+let deck = [];
+let history = [];
+
+const cardEl = document.getElementById("card");
+const badgeEl = document.getElementById("badge");
+const titleEl = document.getElementById("title");
+const descEl = document.getElementById("desc");
+const levelEl = document.getElementById("level");
+const statusEl = document.getElementById("status");
+const remainingEl = document.getElementById("remaining");
+
+function icon(cat){
+  return {Pozisyon:"♠️",Yakınlık:"♥️",Sürpriz:"✨",Joker:"🃏"}[cat] || "🎴";
+}
+
+function indicesForCategory(){
+  return cards.map((_,i)=>i).filter(i => category === "Tümü" || cards[i].c === category);
+}
+
+function shuffle(arr){
+  const a = [...arr];
+  for(let i=a.length-1;i>0;i--){
+    const j = Math.floor(Math.random()*(i+1));
+    [a[i],a[j]] = [a[j],a[i]];
+  }
+  return a;
+}
+
+function resetDeck(showReady=true){
+  deck = shuffle(indicesForCategory());
+  history = [];
+  updateRemaining();
+  if(showReady){
+    badgeEl.textContent = "🎴 Hazır";
+    titleEl.textContent = "Dokun ve kart çek";
+    descEl.textContent = category === "Tümü"
+      ? "Kartın herhangi bir yerine dokunduğunda rastgele bir kart gelecek."
+      : `${category} kategorisinden rastgele kart çekmek için karta dokun.`;
+    levelEl.textContent = "";
+    statusEl.textContent = category === "Tümü" ? "Hazır" : category;
+  }
+}
+
+function updateRemaining(){
+  remainingEl.textContent = `${deck.length} kart kaldı`;
+}
+
+function renderCard(index){
+  const c = cards[index];
+  badgeEl.textContent = `${icon(c.c)} ${c.c}`;
+  titleEl.textContent = c.t;
+  descEl.textContent = c.d;
+  levelEl.textContent = c.l || "";
+  statusEl.textContent = "Kart çekildi";
+  cardEl.classList.remove("drawn");
+  void cardEl.offsetWidth;
+  cardEl.classList.add("drawn");
+  if(navigator.vibrate) navigator.vibrate(20);
+}
+
+function drawCard(){
+  if(deck.length === 0){
+    deck = shuffle(indicesForCategory());
+    history = [];
+  }
+  const index = deck.pop();
+  history.push(index);
+  renderCard(index);
+  updateRemaining();
+}
+
+function undo(){
+  if(history.length < 2) return;
+  const current = history.pop();
+  deck.push(current);
+  const previous = history[history.length-1];
+  renderCard(previous);
+  updateRemaining();
+  statusEl.textContent = "Önceki kart";
+}
+
+cardEl.addEventListener("click", drawCard);
+cardEl.addEventListener("keydown", e=>{
+  if(e.key === "Enter" || e.key === " "){
+    e.preventDefault(); drawCard();
+  }
+});
+
+document.getElementById("undoBtn").addEventListener("click", undo);
+document.getElementById("resetBtn").addEventListener("click", ()=>resetDeck(true));
+
+document.querySelectorAll(".filter").forEach(btn=>{
+  btn.addEventListener("click", ()=>{
+    document.querySelectorAll(".filter").forEach(x=>x.classList.remove("active"));
+    btn.classList.add("active");
+    category = btn.dataset.cat;
+    resetDeck(true);
+  });
+});
+
+resetDeck(true);
+</script>
+</body>
+</html>
